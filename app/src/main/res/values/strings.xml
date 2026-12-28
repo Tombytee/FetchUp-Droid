@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FetchUp</string>
+    <string name="channel_downloads_progress_name">Active Downloads</string>
+    <string name="channel_downloads_progress_desc">Live progress notifications for ongoing downloads</string>
+    <string name="channel_downloads_complete_name">Download Status</string>
+    <string name="channel_downloads_complete_desc">Notifications for completed, verified, or failed downloads</string>
+    <string name="channel_updates_name">App Updates</string>
+    <string name="channel_updates_desc">Notifications when a new version of FetchUp is available</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fetchup_bg_light">#F2F2F7</color>
+    <color name="fetchup_bg_dark">#000000</color>
+    <color name="fetchup_accent">#007AFF</color>
+    <color name="fetchup_icon_bg_start">#0A84FF</color>
+    <color name="fetchup_icon_bg_end">#5856D6</color>
+</resources>

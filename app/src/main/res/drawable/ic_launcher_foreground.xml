@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Sleek frosted pill badge ring -->
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z" />
+    <path
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="1.5"
+        android:fillColor="#00000000"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z" />
+    <!-- Crisp geometric download-arrow tray symbol -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,37 C55.66,37 57,38.34 57,40 L57,52.76 L62.38,47.38 C63.55,46.21 65.45,46.21 66.62,47.38 C67.79,48.55 67.79,50.45 66.62,51.62 L56.12,62.12 C54.95,63.29 53.05,63.29 51.88,62.12 L41.38,51.62 C40.21,50.45 40.21,48.55 41.38,47.38 C42.55,46.21 44.45,46.21 45.62,47.38 L51,52.76 L51,40 C51,38.34 52.34,37 54,37 Z" />
+    <!-- Sleek base tray bar -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M41,66 C39.34,66 38,67.34 38,69 C38,70.66 39.34,72 41,72 L67,72 C68.66,72 70,70.66 70,69 C70,67.34 68.66,66 67,66 Z" />
+</vector>

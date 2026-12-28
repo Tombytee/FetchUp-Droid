@@ -1,0 +1,225 @@
+name: Build, Sign & Release FetchUp
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.0.1). Leave blank to auto-derive.'
+        required: false
+        type: string
+      publish_release:
+        description: 'Publish APK and SHA-256 checksums to GitHub Releases'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & Test APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission to gradlew
+        run: chmod +x gradlew
+
+      - name: Compute version metadata
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG_NAME="$REF_NAME"
+            VERSION_NAME="${REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            VERSION_NAME="${INPUT_VERSION#v}"
+            TAG_NAME="v${VERSION_NAME}"
+          else
+            VERSION_NAME="1.0.0"
+            TAG_NAME="v1.0.0-build.${RUN_NUMBER}"
+          fi
+
+          # Compute monotonically increasing versionCode from semantic version
+          CLEAN_VER="${VERSION_NAME%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN_VER"
+          MAJOR=${MAJOR:-1}
+          MINOR=${MINOR:-0}
+          PATCH=${PATCH:-0}
+          if [[ "$MAJOR" =~ ^[0-9]+$ && "$MINOR" =~ ^[0-9]+$ && "$PATCH" =~ ^[0-9]+$ ]]; then
+            VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+          else
+            VERSION_CODE=$(( 10000 + RUN_NUMBER ))
+          fi
+          if [ "$VERSION_CODE" -lt 1 ]; then
+            VERSION_CODE=1
+          fi
+
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${VERSION_NAME} (code ${VERSION_CODE}, tag ${TAG_NAME})"
+
+      - name: Configure release signing from GitHub Secrets
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/fetchup-release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            echo "RELEASE_KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+            echo "signing_mode=release" >> "$GITHUB_OUTPUT"
+            echo "Release signing configured from GitHub Secrets."
+          else
+            echo "signing_mode=debug-fallback" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are not yet configured. Using debug keystore fallback. Add all four secrets in repository Settings → Secrets and variables → Actions to lock a permanent release signing identity."
+          fi
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build release APK
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.version.outputs.version_code }}" \
+            --stacktrace
+
+      - name: Package APK, verify signature & generate SHA-256 checksums
+        id: package
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          mkdir -p dist
+          SRC_APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$SRC_APK" ]; then
+            echo "::error::Expected APK not found at $SRC_APK"
+            exit 1
+          fi
+
+          APK_NAME="FetchUp-v${VERSION_NAME}-universal.apk"
+          cp "$SRC_APK" "dist/${APK_NAME}"
+
+          # Verify APK signature with apksigner
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "dist/${APK_NAME}" | tee dist/signature-info.txt
+          else
+            echo "apksigner not found; skipping cert print"
+          fi
+
+          # Generate SHA-256 checksums
+          (
+            cd dist
+            sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
+            sha256sum "${APK_NAME}" > SHA256SUMS.txt
+          )
+
+          SHA_HASH=$(awk '{print $1}' "dist/${APK_NAME}.sha256")
+          APK_SIZE=$(du -h "dist/${APK_NAME}" | awk '{print $1}')
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=${SHA_HASH}" >> "$GITHUB_OUTPUT"
+          echo "apk_size=${APK_SIZE}" >> "$GITHUB_OUTPUT"
+
+          echo "Packaged ${APK_NAME} (${APK_SIZE})"
+          echo "SHA-256: ${SHA_HASH}"
+
+      - name: Upload APK and checksums as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FetchUp-v${{ steps.version.outputs.version_name }}
+          path: |
+            dist/*.apk
+            dist/*.sha256
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/fetchup-release.jks"
+
+      - name: Compose release notes
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          APK_NAME: ${{ steps.package.outputs.apk_name }}
+          APK_SHA256: ${{ steps.package.outputs.apk_sha256 }}
+          APK_SIZE: ${{ steps.package.outputs.apk_size }}
+          SIGNING_MODE: ${{ steps.signing.outputs.signing_mode }}
+        run: |
+          if [ "$SIGNING_MODE" = "release" ]; then
+            SIGNING_NOTE="Signed with repository release keystore secrets."
+          else
+            SIGNING_NOTE='⚠️ Signed with temporary debug keystore fallback because release signing secrets are not yet configured in GitHub Secrets. Add `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` to keep one permanent signing identity across updates.'
+          fi
+
+          {
+            printf '## FetchUp v%s\n\n' "$VERSION_NAME"
+            printf 'Native Android GitHub Release Fetcher & Download Manager built with Kotlin and Jetpack Compose.\n\n'
+            printf '### Downloads\n'
+            printf -- '- **%s** (%s) — Universal APK (ARM64, ARM32, x86, x86_64)\n' "$APK_NAME" "$APK_SIZE"
+            printf -- '- **%s.sha256** & **SHA256SUMS.txt** — Verified SHA-256 checksums\n\n' "$APK_NAME"
+            printf '### Verification\n'
+            printf '```\nSHA-256: %s\n```\n\n' "$APK_SHA256"
+            printf '### Signing\n%s\n\n' "$SIGNING_NOTE"
+            printf '### Highlights\n'
+            printf -- '- iOS-inspired UI with floating frosted-glass pill bottom navigation bar\n'
+            printf -- '- Dark, Light, and System theme modes\n'
+            printf -- '- GitHub Release fetcher with smart device architecture detection\n'
+            printf -- '- Background download manager with live speed, pause/resume/cancel/retry, and notifications\n'
+            printf -- '- Built-in self-updater with strict SHA-256 verification and corruption rejection\n'
+          } > dist/release_notes.md
+
+      - name: Publish GitHub Release
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: FetchUp ${{ steps.version.outputs.tag_name }}
+          body_path: dist/release_notes.md
+          draft: false
+          prerelease: ${{ contains(steps.version.outputs.tag_name, '-') }}
+          generate_release_notes: true
+          files: |
+            dist/${{ steps.package.outputs.apk_name }}
+            dist/${{ steps.package.outputs.apk_name }}.sha256
+            dist/SHA256SUMS.txt
