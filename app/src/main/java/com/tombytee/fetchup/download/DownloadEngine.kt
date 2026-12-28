@@ -314,29 +314,31 @@ class DownloadEngine(
         downloadDao.clearFinished()
     }
 
-    private suspend fun pumpQueue() = stateMutex.withLock {
-        val prefs = preferencesManager.preferencesFlow.first()
-        val maxConcurrent = prefs.maxConcurrentDownloads.coerceIn(1, 5)
-        val runningCount = activeJobs.count { it.value.isActive }
-        val availableSlots = (maxConcurrent - runningCount).coerceAtLeast(0)
-        if (availableSlots == 0) return
+    private suspend fun pumpQueue() {
+        stateMutex.withLock {
+            val prefs = preferencesManager.preferencesFlow.first()
+            val maxConcurrent = prefs.maxConcurrentDownloads.coerceIn(1, 5)
+            val runningCount = activeJobs.count { it.value.isActive }
+            val availableSlots = (maxConcurrent - runningCount).coerceAtLeast(0)
+            if (availableSlots == 0) return@withLock
 
-        val queued = downloadDao.getInFlight()
-            .filter { it.status == DownloadStatus.QUEUED.name && !activeJobs.containsKey(it.id) }
-            .take(availableSlots)
+            val queued = downloadDao.getInFlight()
+                .filter { it.status == DownloadStatus.QUEUED.name && !activeJobs.containsKey(it.id) }
+                .take(availableSlots)
 
-        for (entity in queued) {
-            val job = scope.launch {
-                try {
-                    executeDownload(entity.id, prefs)
-                } finally {
-                    activeJobs.remove(entity.id)
-                    activeCalls.remove(entity.id)
-                    cancelReasons.remove(entity.id)
-                    pumpQueue()
+            for (entity in queued) {
+                val job = scope.launch {
+                    try {
+                        executeDownload(entity.id, prefs)
+                    } finally {
+                        activeJobs.remove(entity.id)
+                        activeCalls.remove(entity.id)
+                        cancelReasons.remove(entity.id)
+                        scope.launch { pumpQueue() }
+                    }
                 }
+                activeJobs[entity.id] = job
             }
-            activeJobs[entity.id] = job
         }
     }
 
