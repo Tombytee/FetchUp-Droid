@@ -3,8 +3,11 @@ package com.tombytee.fetchup.ui.screens.release
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tombytee.fetchup.domain.FormattingUtils
 import com.tombytee.fetchup.domain.model.AssetFileType
 import com.tombytee.fetchup.domain.model.ClassifiedAsset
@@ -78,6 +82,8 @@ import com.tombytee.fetchup.ui.components.MarkdownReleaseNotes
 import com.tombytee.fetchup.ui.components.PillBadge
 import com.tombytee.fetchup.ui.components.RepoAvatar
 import com.tombytee.fetchup.ui.theme.FetchUpTheme
+import com.tombytee.fetchup.ui.theme.JetBrainsMonoFamily
+import com.tombytee.fetchup.ui.theme.tabular
 
 private enum class AssetFilter(val label: String) {
     ALL("All"),
@@ -106,7 +112,8 @@ fun ReleaseDetailScreen(
     val recommended = classifiedRelease.recommendedApk
 
     var selectedFilter by remember { mutableStateOf(AssetFilter.ALL) }
-    var notesExpanded by remember { mutableStateOf(false) }
+    // Keyed on release.id so switching tags cleanly collapses long notes
+    var notesExpanded by remember(release.id) { mutableStateOf(false) }
 
     val filteredAssets = remember(classifiedRelease, selectedFilter) {
         when (selectedFilter) {
@@ -127,13 +134,13 @@ fun ReleaseDetailScreen(
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
-            top = 10.dp,
-            bottom = 112.dp
+            top = 12.dp,
+            bottom = 124.dp
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Top navigation bar
-        item {
+        item(key = "release_topbar") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -143,15 +150,16 @@ fun ReleaseDetailScreen(
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .background(colors.card)
+                        .border(0.75.dp, colors.cardBorder, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ArrowBackIosNew,
                         contentDescription = "Back",
                         tint = colors.accent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
@@ -166,9 +174,10 @@ fun ReleaseDetailScreen(
                 IconButton(
                     onClick = onRefresh,
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .background(colors.card)
+                        .border(0.75.dp, colors.cardBorder, CircleShape)
                 ) {
                     if (isSwitchingRelease) {
                         CircularProgressIndicator(
@@ -185,7 +194,7 @@ fun ReleaseDetailScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(7.dp))
                 IconButton(
                     onClick = {
                         runCatching {
@@ -193,9 +202,10 @@ fun ReleaseDetailScreen(
                         }
                     },
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .background(colors.card)
+                        .border(0.75.dp, colors.cardBorder, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.OpenInBrowser,
@@ -207,11 +217,11 @@ fun ReleaseDetailScreen(
             }
         }
 
-        // Release hero header card
-        item {
+        // Release Hero Card
+        item(key = "release_hero") {
             IosCard(contentPadding = 16.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RepoAvatar(owner = release.owner, avatarUrl = release.avatarUrl, size = 50.dp)
+                    RepoAvatar(owner = release.owner, avatarUrl = release.avatarUrl, size = 52.dp)
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -221,16 +231,27 @@ fun ReleaseDetailScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(5.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            PillBadge(
-                                text = release.tagName,
-                                backgroundColor = colors.accentSoft,
-                                contentColor = colors.accent
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(colors.accentSoft)
+                                    .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                            ) {
+                                Text(
+                                    text = release.tagName,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = colors.accent,
+                                    maxLines = 1
+                                )
+                            }
                             if (release.isPrerelease) {
                                 PillBadge(
                                     text = "Pre-release",
@@ -257,14 +278,17 @@ fun ReleaseDetailScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(if (isSelected) colors.accent else colors.cardSecondary)
-                                    .clickable {
+                                    .clickable(enabled = !isSwitchingRelease) {
                                         if (!isSelected) onSelectReleaseTag(candidate.tagName)
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = candidate.tagName,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
                                     color = if (isSelected) Color.White else colors.labelSecondary
                                 )
                             }
@@ -276,18 +300,18 @@ fun ReleaseDetailScreen(
 
         // Smart Recommended APK Spotlight
         if (recommended != null) {
-            item {
+            item(key = "release_recommended") {
                 val active = downloadsByUrl[recommended.asset.downloadUrl]
                 IosCard(
                     containerColor = colors.card,
-                    border = BorderStroke(1.dp, colors.success.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, colors.success.copy(alpha = 0.36f)),
                     contentPadding = 16.dp
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(13.dp))
                                 .background(Brush.linearGradient(listOf(colors.success, colors.teal))),
                             contentAlignment = Alignment.Center
                         ) {
@@ -301,18 +325,18 @@ fun ReleaseDetailScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Recommended for This Device",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = "RECOMMENDED FOR THIS DEVICE",
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp),
                                 color = colors.success
                             )
                             Text(
                                 text = recommended.asset.name,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.titleSmall,
                                 color = colors.labelPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ArchBadge(recommended.architecture)
                                 PillBadge(
@@ -336,9 +360,14 @@ fun ReleaseDetailScreen(
                             )
                         }
                         DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED, DownloadStatus.VERIFYING -> {
+                            val smoothProgress by animateFloatAsState(
+                                targetValue = active.progressFraction,
+                                animationSpec = tween(260),
+                                label = "spot_progress"
+                            )
                             Column {
                                 LinearProgressIndicator(
-                                    progress = { active.progressFraction },
+                                    progress = { smoothProgress },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp)
@@ -354,15 +383,22 @@ fun ReleaseDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (active.status == DownloadStatus.VERIFYING) "Verifying SHA-256…" else "${active.progressPercent}% · ${FormattingUtils.formatSpeed(active.speedBytesPerSec)}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = if (active.status == DownloadStatus.VERIFYING) {
+                                            "Verifying SHA-256…"
+                                        } else {
+                                            "${active.progressPercent}% · ${FormattingUtils.formatSpeed(active.speedBytesPerSec)}"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall.tabular(),
                                         color = colors.labelSecondary
                                     )
                                     Text(
                                         text = "Pause",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colors.accent,
-                                        modifier = Modifier.clickable { onPauseDownload(active.id) }
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { onPauseDownload(active.id) }
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -393,7 +429,7 @@ fun ReleaseDetailScreen(
         }
 
         // Release Notes
-        item {
+        item(key = "release_notes") {
             IosSectionHeader(
                 title = "Release Notes",
                 trailing = {
@@ -431,7 +467,7 @@ fun ReleaseDetailScreen(
         }
 
         // Assets Filter Header
-        item {
+        item(key = "release_assets_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -448,12 +484,17 @@ fun ReleaseDetailScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) colors.accent else colors.card)
+                                .border(
+                                    width = 0.75.dp,
+                                    color = if (active) Color.Transparent else colors.cardBorder,
+                                    shape = RoundedCornerShape(50)
+                                )
                                 .clickable { selectedFilter = filter }
-                                .padding(horizontal = 11.dp, vertical = 5.dp)
+                                .padding(horizontal = 12.dp, vertical = 5.5.dp)
                         ) {
                             Text(
                                 text = filter.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = if (active) Color.White else colors.labelSecondary
                             )
                         }
@@ -464,7 +505,7 @@ fun ReleaseDetailScreen(
 
         // Asset List
         if (filteredAssets.isEmpty()) {
-            item {
+            item(key = "release_assets_empty") {
                 IosCard(contentPadding = 20.dp) {
                     Text(
                         text = if (classifiedRelease.assets.isEmpty()) {
@@ -480,6 +521,7 @@ fun ReleaseDetailScreen(
         } else {
             items(filteredAssets, key = { it.asset.id }) { classified ->
                 AssetRowCard(
+                    modifier = Modifier.animateItem(),
                     classified = classified,
                     downloadItem = downloadsByUrl[classified.asset.downloadUrl],
                     onDownload = { onDownloadAsset(classified) },
@@ -500,13 +542,14 @@ private fun AssetRowCard(
     onDownload: () -> Unit,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
-    onInstallOrOpen: (DownloadItem) -> Unit
+    onInstallOrOpen: (DownloadItem) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = FetchUpTheme.colors
     val asset = classified.asset
     val hasSha = !classified.expectedSha256.isNullOrBlank() || !classified.associatedChecksumUrl.isNullOrBlank()
 
-    IosCard(contentPadding = 14.dp) {
+    IosCard(modifier = modifier, contentPadding = 14.dp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -535,7 +578,7 @@ private fun AssetRowCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = asset.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleSmall,
                     color = colors.labelPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -574,13 +617,12 @@ private fun AssetRowCard(
                             append(" · ${FormattingUtils.formatCount(asset.downloadCount)} downloads")
                         }
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = colors.labelSecondary
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Compact action control
             when (downloadItem?.status) {
                 DownloadStatus.COMPLETED -> {
                     IconButton(
@@ -658,9 +700,14 @@ private fun AssetRowCard(
                 downloadItem.status == DownloadStatus.VERIFYING ||
                 downloadItem.status == DownloadStatus.PAUSED)
         ) {
+            val smoothProgress by animateFloatAsState(
+                targetValue = downloadItem.progressFraction,
+                animationSpec = tween(260),
+                label = "asset_progress_${asset.id}"
+            )
             Spacer(modifier = Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = { downloadItem.progressFraction },
+                progress = { smoothProgress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp)
@@ -677,7 +724,7 @@ private fun AssetRowCard(
                     DownloadStatus.QUEUED -> "Queued…"
                     else -> "${downloadItem.progressPercent}% · ${FormattingUtils.formatSpeed(downloadItem.speedBytesPerSec)}"
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.tabular(),
                 color = colors.labelSecondary
             )
         }

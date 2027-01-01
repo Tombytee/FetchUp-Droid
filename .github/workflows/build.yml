@@ -73,8 +73,8 @@ jobs:
             VERSION_NAME="${INPUT_VERSION#v}"
             TAG_NAME="v${VERSION_NAME}"
           else
-            VERSION_NAME="1.0.0"
-            TAG_NAME="v1.0.0-build.${RUN_NUMBER}"
+            VERSION_NAME="1.1.0"
+            TAG_NAME="v1.1.0-build.${RUN_NUMBER}"
           fi
 
           # Compute monotonically increasing versionCode from semantic version
@@ -208,11 +208,13 @@ jobs:
             printf '```\nSHA-256: %s\n```\n\n' "$APK_SHA256"
             printf '### Signing\n%s\n\n' "$SIGNING_NOTE"
             printf '### Highlights\n'
-            printf -- '- iOS-inspired UI with floating frosted-glass pill bottom navigation bar\n'
-            printf -- '- Dark, Light, and System theme modes\n'
-            printf -- '- GitHub Release fetcher with smart device architecture detection\n'
-            printf -- '- Background download manager with live speed, pause/resume/cancel/retry, and notifications\n'
-            printf -- '- Built-in self-updater with strict SHA-256 verification and corruption rejection\n'
+            printf -- '- Bundled **Plus Jakarta Sans** & **JetBrains Mono** typography with tabular numerals\n'
+            printf -- '- Upgraded liquid frosted-glass pill bottom navigation bar with asymmetric spring indicator & bottom fade scrim\n'
+            printf -- '- Smooth spring-animated sliding segmented theme picker (System / Light / Dark)\n'
+            printf -- '- Custom floating frosted-glass toast notifications & preserved scroll state with tap-to-scroll-top\n'
+            printf -- '- Multi-color storage breakdown bar, smooth 60fps progress animations & live pulsing download dot\n'
+            printf -- '- Stability fixes: cross-repo APK filename collision protection, cancelled-request race guards, reduced disk I/O during downloads, and auto-dismissing status banners\n'
+            printf -- '- Smart GitHub Release fetcher, background download manager & SHA-256 verified self-updater\n'
           } > dist/release_notes.md
 
       - name: Publish GitHub Release

@@ -3,19 +3,23 @@ package com.tombytee.fetchup.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,32 +29,36 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tombytee.fetchup.domain.model.UpdateCheckState
 import com.tombytee.fetchup.download.ApkInstaller
 import com.tombytee.fetchup.ui.MainViewModel
 import com.tombytee.fetchup.ui.components.FetchUpTab
 import com.tombytee.fetchup.ui.components.FloatingGlassNavBar
+import com.tombytee.fetchup.ui.components.FloatingGlassToast
 import com.tombytee.fetchup.ui.components.UpdateBottomSheet
 import com.tombytee.fetchup.ui.screens.downloads.DownloadsScreen
 import com.tombytee.fetchup.ui.screens.home.HomeScreen
 import com.tombytee.fetchup.ui.screens.release.ReleaseDetailScreen
 import com.tombytee.fetchup.ui.screens.settings.SettingsScreen
 import com.tombytee.fetchup.ui.theme.FetchUpTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun FetchUpRoot(viewModel: MainViewModel) {
     val colors = FetchUpTheme.colors
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     val selectedTab by viewModel.selectedTab.collectAsState()
     val query by viewModel.searchQuery.collectAsState()
@@ -70,6 +78,14 @@ fun FetchUpRoot(viewModel: MainViewModel) {
     val activeUpdateDownloadId by viewModel.activeUpdateDownloadId.collectAsState()
     val settingsStatus by viewModel.settingsStatusMessage.collectAsState()
     val needsInstallPerm by viewModel.needsInstallPermissionDialog.collectAsState()
+
+    // Hoisted scroll states preserve position across tab switches & enable tap-to-scroll-top
+    val homeListState = rememberLazyListState()
+    val downloadsListState = rememberLazyListState()
+    val settingsListState = rememberLazyListState()
+
+    var toastMessage by remember { mutableStateOf<String?>(null) }
+
     var canInstallApks by remember {
         mutableStateOf(ApkInstaller.canInstallPackages(context))
     }
@@ -97,7 +113,13 @@ fun FetchUpRoot(viewModel: MainViewModel) {
 
     LaunchedEffect(Unit) {
         viewModel.snackbarMessages.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            toastMessage = message
+        }
+    }
+    LaunchedEffect(toastMessage) {
+        if (toastMessage != null) {
+            delay(2800L)
+            toastMessage = null
         }
     }
 
@@ -113,7 +135,12 @@ fun FetchUpRoot(viewModel: MainViewModel) {
         AnimatedContent(
             targetState = selectedTab,
             transitionSpec = {
-                fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                val forward = targetState.ordinal >= initialState.ordinal
+                (fadeIn(tween(240)) + slideInHorizontally(tween(260)) { width ->
+                    if (forward) width / 16 else -width / 16
+                }) togetherWith (fadeOut(tween(170)) + slideOutHorizontally(tween(200)) { width ->
+                    if (forward) -width / 18 else width / 18
+                })
             },
             label = "main_tab_transition"
         ) { tab ->
@@ -128,6 +155,7 @@ fun FetchUpRoot(viewModel: MainViewModel) {
                             recentRepos = recentRepos,
                             releaseHistory = releaseHistory,
                             updateState = updateState,
+                            listState = homeListState,
                             onQueryChange = viewModel::updateSearchQuery,
                             onFetchClick = viewModel::fetchRepository,
                             onClearError = viewModel::clearFetchError,
@@ -140,8 +168,10 @@ fun FetchUpRoot(viewModel: MainViewModel) {
 
                         AnimatedVisibility(
                             visible = currentRelease != null,
-                            enter = slideInHorizontally(tween(280)) { it / 2 } + fadeIn(tween(240)),
-                            exit = slideOutHorizontally(tween(220)) { it / 2 } + fadeOut(tween(180))
+                            enter = slideInHorizontally(
+                                spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                            ) { it / 2 } + fadeIn(tween(220)),
+                            exit = slideOutHorizontally(tween(220)) { it / 2 } + fadeOut(tween(170))
                         ) {
                             currentRelease?.let { release ->
                                 ReleaseDetailScreen(
@@ -164,6 +194,7 @@ fun FetchUpRoot(viewModel: MainViewModel) {
                 FetchUpTab.DOWNLOADS -> {
                     DownloadsScreen(
                         downloads = downloads,
+                        listState = downloadsListState,
                         onPause = viewModel::pauseDownload,
                         onResume = viewModel::resumeDownload,
                         onCancel = viewModel::cancelDownload,
@@ -184,6 +215,7 @@ fun FetchUpRoot(viewModel: MainViewModel) {
                         updateState = updateState,
                         canInstallApks = canInstallApks,
                         statusMessage = settingsStatus,
+                        listState = settingsListState,
                         onThemeModeChange = viewModel::setThemeMode,
                         onAutoCheckUpdatesChange = viewModel::setAutoCheckUpdates,
                         onWifiOnlyChange = viewModel::setWifiOnly,
@@ -195,24 +227,49 @@ fun FetchUpRoot(viewModel: MainViewModel) {
                         onClearPartialFiles = viewModel::clearPartialFiles,
                         onClearReleaseCache = viewModel::clearReleaseCache,
                         onClearDownloadHistory = viewModel::clearDownloadHistory,
-                        onRefreshStorage = viewModel::refreshStorageInfo
+                        onRefreshStorage = viewModel::refreshStorageInfo,
+                        onDismissStatusMessage = viewModel::dismissSettingsStatus
                     )
                 }
             }
         }
 
-        // Snackbar positioned above floating glass nav bar
-        SnackbarHost(
-            hostState = snackbarHostState,
+        // Custom floating frosted-glass toast pill hovering cleanly above the nav bar
+        AnimatedVisibility(
+            visible = toastMessage != null,
+            enter = slideInVertically(
+                spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+            ) { it } + fadeIn(tween(180)),
+            exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(150)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 104.dp, start = 16.dp, end = 16.dp)
-        )
+                .navigationBarsPadding()
+                .padding(bottom = 98.dp, start = 20.dp, end = 20.dp)
+        ) {
+            toastMessage?.let { msg ->
+                FloatingGlassToast(message = msg)
+            }
+        }
 
-        // Signature iOS-inspired floating frosted-glass pill bottom navigation bar
+        // Liquid frosted-glass pill bottom navigation bar
         FloatingGlassNavBar(
             selectedTab = selectedTab,
             onTabSelected = viewModel::selectTab,
+            onTabReselected = { tab ->
+                scope.launch {
+                    when (tab) {
+                        FetchUpTab.HOME -> {
+                            if (currentRelease != null) {
+                                viewModel.closeReleaseDetail()
+                            } else {
+                                homeListState.animateScrollToItem(0)
+                            }
+                        }
+                        FetchUpTab.DOWNLOADS -> downloadsListState.animateScrollToItem(0)
+                        FetchUpTab.SETTINGS -> settingsListState.animateScrollToItem(0)
+                    }
+                }
+            },
             activeDownloadCount = activeDownloadCount,
             hasUpdateBadge = updateState is UpdateCheckState.UpdateAvailable,
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -250,7 +307,7 @@ fun FetchUpRoot(viewModel: MainViewModel) {
                             ApkInstaller.openInstallPermissionSettings(context)
                         }
                     ) {
-                        Text("Open Settings", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                        Text("Open Settings", color = colors.accent, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {

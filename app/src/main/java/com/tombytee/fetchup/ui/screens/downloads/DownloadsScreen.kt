@@ -1,8 +1,15 @@
 package com.tombytee.fetchup.ui.screens.downloads
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +27,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,9 +59,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,10 +80,12 @@ import com.tombytee.fetchup.ui.components.IosCard
 import com.tombytee.fetchup.ui.components.IosSectionHeader
 import com.tombytee.fetchup.ui.components.PillBadge
 import com.tombytee.fetchup.ui.theme.FetchUpTheme
+import com.tombytee.fetchup.ui.theme.tabular
 
 @Composable
 fun DownloadsScreen(
     downloads: List<DownloadItem>,
+    listState: LazyListState = rememberLazyListState(),
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
     onCancel: (String) -> Unit,
@@ -108,25 +121,26 @@ fun DownloadsScreen(
     val hasPaused = activeItems.any { it.status == DownloadStatus.PAUSED }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background),
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
-            top = 12.dp,
-            bottom = 112.dp
+            top = 14.dp,
+            bottom = 124.dp
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
+        item(key = "dl_header") {
             Column(modifier = Modifier.statusBarsPadding()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Downloads",
                             style = MaterialTheme.typography.displayLarge,
@@ -142,40 +156,40 @@ fun DownloadsScreen(
                                 downloads.isNotEmpty() -> "${historyItems.size} in history"
                                 else -> "Manage APKs & release files"
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
                             color = colors.labelSecondary
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (hasRunning) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(colors.card)
-                                    .clickable(onClick = onPauseAll)
-                                    .padding(horizontal = 11.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = "Pause All",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.accent
-                                )
-                            }
-                        } else if (hasPaused) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(colors.accentSoft)
-                                    .clickable(onClick = onResumeAll)
-                                    .padding(horizontal = 11.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = "Resume All",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.accent
-                                )
-                            }
+                    if (hasRunning) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.card)
+                                .border(0.75.dp, colors.cardBorder, RoundedCornerShape(50))
+                                .clickable(onClick = onPauseAll)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "Pause All",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accent
+                            )
+                        }
+                    } else if (hasPaused) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.accentSoft)
+                                .border(0.75.dp, colors.accent.copy(alpha = 0.25f), RoundedCornerShape(50))
+                                .clickable(onClick = onResumeAll)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "Resume All",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accent
+                            )
                         }
                     }
                 }
@@ -183,8 +197,8 @@ fun DownloadsScreen(
         }
 
         if (downloads.isEmpty()) {
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
+            item(key = "dl_empty") {
+                Spacer(modifier = Modifier.height(10.dp))
                 EmptyStateCard(
                     icon = Icons.Rounded.DownloadDone,
                     title = "No downloads yet",
@@ -195,11 +209,12 @@ fun DownloadsScreen(
             }
         } else {
             if (activeItems.isNotEmpty()) {
-                item {
+                item(key = "dl_active_header") {
                     IosSectionHeader(title = "Active (${activeItems.size})")
                 }
                 items(activeItems, key = { it.id }) { item ->
                     DownloadCard(
+                        modifier = Modifier.animateItem(),
                         item = item,
                         onPause = { onPause(item.id) },
                         onResume = { onResume(item.id) },
@@ -212,13 +227,13 @@ fun DownloadsScreen(
             }
 
             if (historyItems.isNotEmpty()) {
-                item {
+                item(key = "dl_history_header") {
                     IosSectionHeader(
                         title = "History (${historyItems.size})",
                         trailing = {
                             Text(
                                 text = "Clear",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.danger,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
@@ -230,6 +245,7 @@ fun DownloadsScreen(
                 }
                 items(historyItems, key = { it.id }) { item ->
                     DownloadCard(
+                        modifier = Modifier.animateItem(),
                         item = item,
                         onPause = { onPause(item.id) },
                         onResume = { onResume(item.id) },
@@ -262,7 +278,7 @@ fun DownloadsScreen(
                         itemToDelete = null
                     }
                 ) {
-                    Text("Delete", color = colors.danger, fontWeight = FontWeight.SemiBold)
+                    Text("Delete", color = colors.danger, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -291,7 +307,7 @@ fun DownloadsScreen(
                         showClearDialog = false
                     }
                 ) {
-                    Text("Clear", color = colors.danger, fontWeight = FontWeight.SemiBold)
+                    Text("Clear", color = colors.danger, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -312,7 +328,8 @@ private fun DownloadCard(
     onCancel: () -> Unit,
     onRetry: () -> Unit,
     onDelete: () -> Unit,
-    onInstallOrOpen: () -> Unit
+    onInstallOrOpen: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = FetchUpTheme.colors
     val isCorrupted = item.checksumStatus == ChecksumStatus.MISMATCH
@@ -324,12 +341,22 @@ private fun DownloadCard(
         else -> colors.accent
     }
 
+    val pulseAlpha = if (item.status == DownloadStatus.DOWNLOADING) {
+        val transition = rememberInfiniteTransition(label = "dl_pulse")
+        transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
+            label = "dl_pulse_alpha"
+        ).value
+    } else 1f
+
     IosCard(
-        modifier = Modifier.animateContentSize(),
+        modifier = modifier.animateContentSize(),
         border = if (isCorrupted) {
-            BorderStroke(1.dp, colors.danger.copy(alpha = 0.4f))
+            BorderStroke(1.dp, colors.danger.copy(alpha = 0.42f))
         } else {
-            BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.55f else 0.45f))
+            BorderStroke(0.75.dp, colors.cardBorder)
         },
         contentPadding = 14.dp
     ) {
@@ -340,7 +367,7 @@ private fun DownloadCard(
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(13.dp))
                     .background(accentTint.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -360,7 +387,7 @@ private fun DownloadCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.fileName,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleSmall,
                     color = colors.labelPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -374,22 +401,41 @@ private fun DownloadCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            PillBadge(
-                text = when (item.status) {
-                    DownloadStatus.DOWNLOADING -> "${item.progressPercent}%"
-                    DownloadStatus.QUEUED -> "Queued"
-                    DownloadStatus.PAUSED -> "Paused"
-                    DownloadStatus.VERIFYING -> "Verifying"
-                    DownloadStatus.COMPLETED -> "Done"
-                    DownloadStatus.FAILED -> if (isCorrupted) "Rejected" else "Failed"
-                    DownloadStatus.CANCELLED -> "Cancelled"
-                },
-                backgroundColor = accentTint.copy(alpha = 0.14f),
-                contentColor = accentTint
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(accentTint.copy(alpha = 0.14f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (item.status == DownloadStatus.DOWNLOADING) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .alpha(pulseAlpha)
+                            .clip(CircleShape)
+                            .background(accentTint)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                }
+                Text(
+                    text = when (item.status) {
+                        DownloadStatus.DOWNLOADING -> "${item.progressPercent}%"
+                        DownloadStatus.QUEUED -> "Queued"
+                        DownloadStatus.PAUSED -> "Paused"
+                        DownloadStatus.VERIFYING -> "Verifying"
+                        DownloadStatus.COMPLETED -> "Done"
+                        DownloadStatus.FAILED -> if (isCorrupted) "Rejected" else "Failed"
+                        DownloadStatus.CANCELLED -> "Cancelled"
+                    },
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = accentTint
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(9.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -406,12 +452,16 @@ private fun DownloadCard(
             ChecksumStatusBadge(item.checksumStatus)
         }
 
-        // Progress bar for active/paused states
         if (item.status == DownloadStatus.DOWNLOADING ||
             item.status == DownloadStatus.QUEUED ||
             item.status == DownloadStatus.PAUSED ||
             item.status == DownloadStatus.VERIFYING
         ) {
+            val smoothProgress by animateFloatAsState(
+                targetValue = item.progressFraction,
+                animationSpec = tween(260),
+                label = "dl_progress_${item.id}"
+            )
             Spacer(modifier = Modifier.height(10.dp))
             if (item.status == DownloadStatus.VERIFYING || (item.status == DownloadStatus.DOWNLOADING && item.totalBytes <= 0L)) {
                 LinearProgressIndicator(
@@ -425,7 +475,7 @@ private fun DownloadCard(
                 )
             } else {
                 LinearProgressIndicator(
-                    progress = { item.progressFraction },
+                    progress = { smoothProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -444,7 +494,7 @@ private fun DownloadCard(
                     text = "${FormattingUtils.formatBytes(item.downloadedBytes)} / ${
                         if (item.totalBytes > 0L) FormattingUtils.formatBytes(item.totalBytes) else "…"
                     }",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = colors.labelSecondary
                 )
                 Text(
@@ -458,13 +508,12 @@ private fun DownloadCard(
                         DownloadStatus.PAUSED -> "Tap resume to continue"
                         else -> "Waiting in queue…"
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = colors.labelSecondary
                 )
             }
         }
 
-        // Error message if failed
         if (!item.errorMessage.isNullOrBlank() && item.status == DownloadStatus.FAILED) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -474,7 +523,6 @@ private fun DownloadCard(
             )
         }
 
-        // Actions row
         Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -489,7 +537,7 @@ private fun DownloadCard(
                 } else {
                     FormattingUtils.formatRelativeMillis(item.updatedAt)
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.tabular(),
                 color = colors.labelTertiary
             )
 
@@ -601,7 +649,7 @@ private fun DownloadCard(
 
 @Composable
 private fun CompactPillAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     bg: Color,
     fg: Color,
@@ -619,7 +667,7 @@ private fun CompactPillAction(
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = fg
         )
     }

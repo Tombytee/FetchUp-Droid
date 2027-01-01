@@ -33,6 +33,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as FetchUpApp
@@ -95,14 +101,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _needsInstallPermissionDialog = MutableStateFlow(false)
     val needsInstallPermissionDialog: StateFlow<Boolean> = _needsInstallPermissionDialog.asStateFlow()
 
+    private var fetchJob: Job? = null
+    private var switchReleaseJob: Job? = null
+    private var statusDismissJob: Job? = null
+
     init {
         viewModelScope.launch {
             app.selfUpdateManager.checkForUpdatesIfDue()
         }
+        // Only recompute disk usage when list size or terminal states change, not on every 300ms progress tick
         viewModelScope.launch {
-            downloads.collect {
-                refreshStorageInfo()
-            }
+            downloads
+                .map { list ->
+                    Triple(
+                        list.size,
+                        list.count { it.status == com.tombytee.fetchup.domain.model.DownloadStatus.COMPLETED },
+                        list.count { it.status == com.tombytee.fetchup.domain.model.DownloadStatus.FAILED || it.status == com.tombytee.fetchup.domain.model.DownloadStatus.CANCELLED }
+                    )
+                }
+                .distinctUntilChanged()
+                .collect {
+                    refreshStorageInfo()
+                }
+        }
+    }
+
+    fun dismissSettingsStatus() {
+        statusDismissJob?.cancel()
+        _settingsStatusMessage.value = null
+    }
+
+    private fun showSettingsStatus(message: String) {
+        statusDismissJob?.cancel()
+        _settingsStatusMessage.value = message
+        statusDismissJob = viewModelScope.launch {
+            delay(3600L)
+            _settingsStatusMessage.value = null
         }
     }
 
@@ -155,11 +189,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _fetchError.value = ex.message ?: "Invalid GitHub repository."
             return
         }
+        fetchJob?.cancel()
         _fetchError.value = null
         _isFetching.value = true
         _searchQuery.value = parsed.fullName
 
-        viewModelScope.launch {
+        fetchJob = viewModelScope.launch {
             val result = if (!parsed.requestedTag.isNullOrBlank()) {
                 app.releaseRepository.fetchReleaseByTag(parsed.owner, parsed.name, parsed.requestedTag)
             } else {
@@ -185,15 +220,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 },
                 onFailure = { ex ->
-                    _isFetching.value = false
-                    _fetchError.value = ex.message ?: "Unable to fetch releases from GitHub."
+                    if (ex !is kotlinx.coroutines.CancellationException) {
+                        _isFetching.value = false
+                        _fetchError.value = ex.message ?: "Unable to fetch releases from GitHub."
+                    }
                 }
             )
         }
     }
 
     fun openHistoryItem(entity: ReleaseHistoryEntity) {
-        viewModelScope.launch {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
             val cached = app.releaseRepository.getCachedRelease(entity.repoFullName, entity.tagName)
             if (cached != null) {
                 _currentRelease.value = cached
@@ -211,33 +249,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshCurrentRelease() {
         val current = _currentRelease.value ?: return
+        switchReleaseJob?.cancel()
         _isSwitchingRelease.value = true
-        viewModelScope.launch {
+        switchReleaseJob = viewModelScope.launch {
             app.releaseRepository.fetchReleaseByTag(
                 current.release.owner,
                 current.release.repoName,
                 current.release.tagName
             ).fold(
                 onSuccess = { updated -> _currentRelease.value = updated },
-                onFailure = { ex -> _snackbarMessages.tryEmit(ex.message ?: "Refresh failed") }
+                onFailure = { ex ->
+                    if (ex !is kotlinx.coroutines.CancellationException) {
+                        _snackbarMessages.tryEmit(ex.message ?: "Refresh failed")
+                    }
+                }
             )
-            _isSwitchingRelease.value = false
+            if (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                _isSwitchingRelease.value = false
+            }
         }
     }
 
     fun switchReleaseTag(tagName: String) {
         val current = _currentRelease.value ?: return
+        switchReleaseJob?.cancel()
         _isSwitchingRelease.value = true
-        viewModelScope.launch {
+        switchReleaseJob = viewModelScope.launch {
             app.releaseRepository.fetchReleaseByTag(
                 current.release.owner,
                 current.release.repoName,
                 tagName
             ).fold(
                 onSuccess = { updated -> _currentRelease.value = updated },
-                onFailure = { ex -> _snackbarMessages.tryEmit(ex.message ?: "Failed to load $tagName") }
+                onFailure = { ex ->
+                    if (ex !is kotlinx.coroutines.CancellationException) {
+                        _snackbarMessages.tryEmit(ex.message ?: "Failed to load $tagName")
+                    }
+                }
             )
-            _isSwitchingRelease.value = false
+            if (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                _isSwitchingRelease.value = false
+            }
         }
     }
 
@@ -308,7 +360,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearDownloadHistory() {
         viewModelScope.launch {
             app.downloadEngine.clearFinishedHistory()
-            _settingsStatusMessage.value = "Download history cleared."
+            showSettingsStatus("Download history cleared.")
         }
     }
 
@@ -355,13 +407,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             when (result) {
                 is UpdateCheckState.UpdateAvailable -> {
                     _showUpdateSheet.value = true
-                    _settingsStatusMessage.value = "Update ${result.release.tagName} is available."
+                    showSettingsStatus("Update ${result.release.tagName} is available.")
                 }
                 is UpdateCheckState.UpToDate -> {
-                    _settingsStatusMessage.value = "You're running the latest version (v${result.currentVersion})."
+                    showSettingsStatus("You're running the latest version (v${result.currentVersion}).")
                 }
                 is UpdateCheckState.Error -> {
-                    _settingsStatusMessage.value = result.message
+                    showSettingsStatus(result.message)
                 }
                 else -> Unit
             }
@@ -375,21 +427,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearPartialFiles() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val reclaimed = app.downloadEngine.clearPartialFiles()
-            _storageInfo.value = app.downloadEngine.getStorageInfo()
-            _settingsStatusMessage.value = if (reclaimed > 0L) {
-                "Cleared ${FormattingUtils.formatBytes(reclaimed)} of partial files."
-            } else {
-                "No partial download files found."
+        viewModelScope.launch {
+            val (reclaimed, info) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                val cleared = app.downloadEngine.clearPartialFiles()
+                cleared to app.downloadEngine.getStorageInfo()
             }
+            _storageInfo.value = info
+            showSettingsStatus(
+                if (reclaimed > 0L) {
+                    "Cleared ${FormattingUtils.formatBytes(reclaimed)} of partial files."
+                } else {
+                    "No partial download files found."
+                }
+            )
         }
     }
 
     fun clearReleaseCache() {
         viewModelScope.launch {
             app.releaseRepository.clearReleaseCache()
-            _settingsStatusMessage.value = "Release history cache cleared."
+            showSettingsStatus("Release history cache cleared.")
         }
     }
 }

@@ -154,7 +154,17 @@ class DownloadEngine(
         }
 
         val dir = getDownloadsDirectory()
-        val safeName = FormattingUtils.sanitizeFileName(classifiedAsset.asset.name)
+        val baseSafeName = FormattingUtils.sanitizeFileName(classifiedAsset.asset.name)
+        val candidateFile = File(dir, baseSafeName)
+        val safeName = if (candidateFile.exists() && !isSelfUpdate) {
+            FormattingUtils.resolveCollisionSafeName(
+                baseFileName = baseSafeName,
+                repoFullName = repoFullName,
+                releaseTag = releaseTag
+            )
+        } else {
+            baseSafeName
+        }
         val finalFile = File(dir, safeName)
         val tempFile = File(dir, "$safeName.part")
 

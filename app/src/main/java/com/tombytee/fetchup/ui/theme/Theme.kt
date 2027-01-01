@@ -1,6 +1,7 @@
 package com.tombytee.fetchup.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.tombytee.fetchup.domain.model.ThemeMode
@@ -35,7 +37,7 @@ fun FetchUpAppTheme(
     }
 
     val target = if (useDark) DarkFetchUpColors else LightFetchUpColors
-    val animSpec = tween<androidx.compose.ui.graphics.Color>(durationMillis = 280)
+    val animSpec = tween<Color>(durationMillis = 300)
 
     val animatedColors = target.copy(
         background = animateColorAsState(target.background, animSpec, label = "bg").value,
@@ -45,7 +47,8 @@ fun FetchUpAppTheme(
         labelPrimary = animateColorAsState(target.labelPrimary, animSpec, label = "lp").value,
         labelSecondary = animateColorAsState(target.labelSecondary, animSpec, label = "ls").value,
         accent = animateColorAsState(target.accent, animSpec, label = "acc").value,
-        glassSurface = animateColorAsState(target.glassSurface, animSpec, label = "gs").value
+        glassSurface = animateColorAsState(target.glassSurface, animSpec, label = "gs").value,
+        glassSurfaceSecondary = animateColorAsState(target.glassSurfaceSecondary, animSpec, label = "gs2").value
     )
 
     val view = LocalView.current
@@ -55,6 +58,10 @@ fun FetchUpAppTheme(
             val insetsController = WindowCompat.getInsetsController(window, view)
             insetsController.isAppearanceLightStatusBars = !useDark
             insetsController.isAppearanceLightNavigationBars = !useDark
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+                window.isStatusBarContrastEnforced = false
+            }
         }
     }
 
@@ -65,7 +72,7 @@ fun FetchUpAppTheme(
             background = animatedColors.background,
             surface = animatedColors.card,
             surfaceVariant = animatedColors.cardSecondary,
-            onPrimary = androidx.compose.ui.graphics.Color.White,
+            onPrimary = Color.White,
             onBackground = animatedColors.labelPrimary,
             onSurface = animatedColors.labelPrimary,
             onSurfaceVariant = animatedColors.labelSecondary,
@@ -79,7 +86,7 @@ fun FetchUpAppTheme(
             background = animatedColors.background,
             surface = animatedColors.card,
             surfaceVariant = animatedColors.cardSecondary,
-            onPrimary = androidx.compose.ui.graphics.Color.White,
+            onPrimary = Color.White,
             onBackground = animatedColors.labelPrimary,
             onSurface = animatedColors.labelPrimary,
             onSurfaceVariant = animatedColors.labelSecondary,

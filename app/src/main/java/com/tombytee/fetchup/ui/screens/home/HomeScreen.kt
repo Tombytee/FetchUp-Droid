@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Memory
@@ -51,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -60,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tombytee.fetchup.BuildConfig
 import com.tombytee.fetchup.data.local.RecentRepoEntity
 import com.tombytee.fetchup.data.local.ReleaseHistoryEntity
@@ -76,6 +80,8 @@ import com.tombytee.fetchup.ui.components.PillBadge
 import com.tombytee.fetchup.ui.components.RepoAvatar
 import com.tombytee.fetchup.ui.components.ShimmerBox
 import com.tombytee.fetchup.ui.theme.FetchUpTheme
+import com.tombytee.fetchup.ui.theme.JetBrainsMonoFamily
+import com.tombytee.fetchup.ui.theme.tabular
 
 @Composable
 fun HomeScreen(
@@ -86,6 +92,7 @@ fun HomeScreen(
     recentRepos: List<RecentRepoEntity>,
     releaseHistory: List<ReleaseHistoryEntity>,
     updateState: UpdateCheckState,
+    listState: LazyListState = rememberLazyListState(),
     onQueryChange: (String) -> Unit,
     onFetchClick: (String) -> Unit,
     onClearError: () -> Unit,
@@ -100,61 +107,95 @@ fun HomeScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val submit: () -> Unit = {
-        keyboardController?.hide()
-        onFetchClick(query)
+        if (!isLoading && query.isNotBlank()) {
+            keyboardController?.hide()
+            onFetchClick(query)
+        }
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background),
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
-            top = 12.dp,
-            bottom = 112.dp
+            top = 14.dp,
+            bottom = 124.dp
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Large iOS-style Header
-        item {
+        // Refined Brand Header
+        item(key = "home_header") {
             Column(modifier = Modifier.statusBarsPadding()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "FetchUp",
-                            style = MaterialTheme.typography.displayLarge,
-                            color = colors.labelPrimary
-                        )
-                        Text(
-                            text = "Smart GitHub Release Fetcher",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.labelSecondary
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = RoundedCornerShape(14.dp),
+                                    ambientColor = colors.accent.copy(alpha = 0.35f),
+                                    spotColor = colors.accent.copy(alpha = 0.35f)
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(colors.accent, colors.indigo))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "FetchUp",
+                                style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp, lineHeight = 34.sp),
+                                color = colors.labelPrimary
+                            )
+                            Text(
+                                text = "Smart GitHub Release Fetcher",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.labelSecondary
+                            )
+                        }
                     }
+
                     if (updateState is UpdateCheckState.UpdateAvailable) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(colors.accentSoft)
+                                .border(0.75.dp, colors.accent.copy(alpha = 0.25f), RoundedCornerShape(50))
                                 .clickable(onClick = onOpenUpdateSheet)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.SystemUpdate,
                                 contentDescription = "Update available",
                                 tint = colors.accent,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = updateState.release.tagName,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Medium
+                                ),
                                 color = colors.accent
                             )
                         }
@@ -163,8 +204,8 @@ fun HomeScreen(
             }
         }
 
-        // Update available highlight card
-        item {
+        // Update Available Card
+        item(key = "home_update_banner") {
             AnimatedVisibility(
                 visible = updateState is UpdateCheckState.UpdateAvailable,
                 enter = fadeIn() + expandVertically(),
@@ -175,7 +216,7 @@ fun HomeScreen(
                     IosCard(
                         onClick = onOpenUpdateSheet,
                         containerColor = colors.card,
-                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.3f)),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.34f)),
                         contentPadding = 14.dp
                     ) {
                         Row(
@@ -199,12 +240,12 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "FetchUp ${available.release.tagName} Available",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    text = "FetchUp ${available.release.tagName} Ready",
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = colors.labelPrimary
                                 )
                                 Text(
-                                    text = "Tap to view changelog & install securely",
+                                    text = "Tap to view changelog & verify SHA-256",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.labelSecondary
                                 )
@@ -212,7 +253,7 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
-                                tint = colors.labelTertiary
+                                tint = colors.accent
                             )
                         }
                     }
@@ -221,43 +262,45 @@ fun HomeScreen(
         }
 
         // Repository Fetch Input Card
-        item {
+        item(key = "home_search_card") {
             IosCard(contentPadding = 16.dp) {
                 Text(
                     text = "Fetch Latest Release",
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.labelPrimary
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "Paste a GitHub URL or enter owner/repository",
+                    text = "Paste any GitHub URL or type owner/repository",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.labelSecondary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Sleek iOS search field
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(15.dp))
                         .background(colors.cardSecondary)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .border(0.75.dp, colors.cardBorder, RoundedCornerShape(15.dp))
+                        .padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = colors.labelTertiary,
+                        tint = if (query.isNotEmpty()) colors.accent else colors.labelTertiary,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(9.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (query.isEmpty()) {
                             Text(
-                                text = "owner/repo or github.com/...",
+                                text = "owner/repo or github.com/…",
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = colors.labelTertiary
+                                color = colors.labelTertiary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         BasicTextField(
@@ -277,7 +320,7 @@ fun HomeScreen(
                     if (query.isNotEmpty()) {
                         IconButton(
                             onClick = { onQueryChange("") },
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
@@ -295,7 +338,7 @@ fun HomeScreen(
                                     onClearError()
                                 }
                             },
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ContentPaste,
@@ -319,8 +362,8 @@ fun HomeScreen(
             }
         }
 
-        // Device compatibility pill
-        item {
+        // Device compatibility & quick-try chips
+        item(key = "home_chips") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     PillBadge(
@@ -328,7 +371,9 @@ fun HomeScreen(
                         backgroundColor = colors.card,
                         contentColor = colors.labelSecondary,
                         icon = Icons.Rounded.Memory,
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        modifier = Modifier
+                            .border(0.75.dp, colors.cardBorder, RoundedCornerShape(50))
+                            .padding(vertical = 2.dp, horizontal = 2.dp)
                     )
                 }
                 item {
@@ -336,15 +381,16 @@ fun HomeScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(colors.accentSoft)
-                            .clickable {
+                            .border(0.75.dp, colors.accent.copy(alpha = 0.2f), RoundedCornerShape(50))
+                            .clickable(enabled = !isLoading) {
                                 onQueryChange(BuildConfig.SELF_UPDATE_REPO)
                                 onFetchClick(BuildConfig.SELF_UPDATE_REPO)
                             }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 11.dp, vertical = 5.5.dp)
                     ) {
                         Text(
                             text = "Try ${BuildConfig.SELF_UPDATE_REPO.substringAfter('/')}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = colors.accent
                         )
                     }
@@ -352,37 +398,47 @@ fun HomeScreen(
             }
         }
 
-        // Loading Skeleton
+        // Loading Skeleton matching Release card shape
         if (isLoading) {
-            item {
-                IosCard(contentPadding = 16.dp) {
+            item(key = "home_loading") {
+                IosCard(
+                    modifier = Modifier.animateItem(),
+                    contentPadding = 16.dp
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
+                            strokeWidth = 2.2.dp,
                             color = colors.accent
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Contacting GitHub Releases & ranking APKs…",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "Fetching releases & ranking APKs…",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = colors.labelSecondary
                         )
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShimmerBox(modifier = Modifier.size(46.dp), shape = RoundedCornerShape(14.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            ShimmerBox(modifier = Modifier.fillMaxWidth(0.55f).height(16.dp))
+                            Spacer(modifier = Modifier.height(7.dp))
+                            ShimmerBox(modifier = Modifier.fillMaxWidth(0.35f).height(12.dp))
+                        }
+                    }
                     Spacer(modifier = Modifier.height(14.dp))
-                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f).height(18.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ShimmerBox(modifier = Modifier.fillMaxWidth().height(14.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.8f).height(14.dp))
+                    ShimmerBox(modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(14.dp))
                 }
             }
         }
 
         // Error State
         if (errorMessage != null && !isLoading) {
-            item {
+            item(key = "home_error") {
                 ErrorBannerCard(
+                    modifier = Modifier.animateItem(),
                     icon = Icons.Rounded.ErrorOutline,
                     title = "Couldn't fetch release",
                     message = errorMessage,
@@ -394,17 +450,20 @@ fun HomeScreen(
 
         // Recent Repositories
         if (recentRepos.isNotEmpty()) {
-            item {
-                IosSectionHeader(title = "Recent Repositories")
+            item(key = "home_recent_header") {
+                IosSectionHeader(title = "Recent Repositories (${recentRepos.size})")
             }
-            item {
-                IosCard(contentPadding = 0.dp) {
+            item(key = "home_recent_list") {
+                IosCard(
+                    modifier = Modifier.animateItem(),
+                    contentPadding = 0.dp
+                ) {
                     recentRepos.forEachIndexed { index, repo ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onRecentRepoClick(repo) }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .clickable(enabled = !isLoading) { onRecentRepoClick(repo) }
+                                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RepoAvatar(owner = repo.owner, avatarUrl = repo.avatarUrl, size = 40.dp)
@@ -413,7 +472,7 @@ fun HomeScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = repo.fullName,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.titleSmall,
                                         color = colors.labelPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -425,48 +484,60 @@ fun HomeScreen(
                                             imageVector = Icons.Rounded.PushPin,
                                             contentDescription = "Pinned",
                                             tint = colors.accent,
-                                            modifier = Modifier.size(13.dp)
+                                            modifier = Modifier.size(12.dp)
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     repo.latestTag?.let { tag ->
-                                        Text(
-                                            text = tag,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.accent
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(colors.accentSoft)
+                                                .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                        ) {
+                                            Text(
+                                                text = tag,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = colors.accent,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                     Text(
-                                        text = "· ${FormattingUtils.formatRelativeMillis(repo.lastFetchedAt)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.labelTertiary
+                                        text = FormattingUtils.formatRelativeMillis(repo.lastFetchedAt),
+                                        style = MaterialTheme.typography.bodySmall.tabular(),
+                                        color = colors.labelTertiary,
+                                        maxLines = 1
                                     )
                                 }
                             }
                             IconButton(
                                 onClick = { onTogglePinRepo(repo.fullName) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PushPin,
                                     contentDescription = "Pin",
-                                    tint = if (repo.isPinned) colors.accent else colors.labelTertiary.copy(alpha = 0.6f),
+                                    tint = if (repo.isPinned) colors.accent else colors.labelTertiary.copy(alpha = 0.55f),
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
                             IconButton(
                                 onClick = { onRemoveRecentRepo(repo.fullName) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = "Remove",
-                                    tint = colors.labelTertiary.copy(alpha = 0.7f),
+                                    tint = colors.labelTertiary.copy(alpha = 0.65f),
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
@@ -481,12 +552,16 @@ fun HomeScreen(
 
         // Release History
         if (releaseHistory.isNotEmpty()) {
-            item {
+            item(key = "home_history_header") {
                 IosSectionHeader(title = "Release History")
             }
-            item {
-                IosCard(contentPadding = 0.dp) {
-                    releaseHistory.take(10).forEachIndexed { index, item ->
+            item(key = "home_history_list") {
+                IosCard(
+                    modifier = Modifier.animateItem(),
+                    contentPadding = 0.dp
+                ) {
+                    val displayed = releaseHistory.take(10)
+                    displayed.forEachIndexed { index, item ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -497,7 +572,7 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(11.dp))
                                     .background(colors.cardSecondary),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -505,14 +580,14 @@ fun HomeScreen(
                                     imageVector = Icons.Rounded.History,
                                     contentDescription = null,
                                     tint = colors.accent,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${item.repoFullName} · ${item.tagName}",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = colors.labelPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -521,17 +596,18 @@ fun HomeScreen(
                                     text = "${item.assetCount} asset${if (item.assetCount == 1) "" else "s"} · ${
                                         FormattingUtils.formatRelativeIso(item.publishedAt)
                                     }",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
                                     color = colors.labelSecondary
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
-                                tint = colors.labelTertiary
+                                tint = colors.labelTertiary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        if (index < releaseHistory.take(10).lastIndex) {
+                        if (index < displayed.lastIndex) {
                             IosDivider(startPadding = 62.dp)
                         }
                     }
@@ -539,13 +615,13 @@ fun HomeScreen(
             }
         }
 
-        // Empty state when no repos/history yet
+        // Empty State
         if (recentRepos.isEmpty() && releaseHistory.isEmpty() && !isLoading && errorMessage == null) {
-            item {
+            item(key = "home_empty") {
                 EmptyStateCard(
                     icon = Icons.Rounded.TravelExplore,
                     title = "Ready to fetch releases",
-                    subtitle = "Enter any public GitHub repository URL or owner/repo name above. FetchUp automatically detects the best APK for your device.",
+                    subtitle = "Enter any public GitHub repository URL or owner/repo above. FetchUp automatically ranks the best APK for your device.",
                     actionText = "Check FetchUp-Droid",
                     onAction = {
                         onQueryChange(BuildConfig.SELF_UPDATE_REPO)

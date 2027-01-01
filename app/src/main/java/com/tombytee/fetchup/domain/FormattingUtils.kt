@@ -72,6 +72,23 @@ object FormattingUtils {
         return base.replace(Regex("[^a-zA-Z0-9._\\-()+]"), "_").ifBlank { "download.bin" }
     }
 
+    fun resolveCollisionSafeName(
+        baseFileName: String,
+        repoFullName: String,
+        releaseTag: String
+    ): String {
+        val safeRepo = sanitizeFileName(repoFullName.substringAfter('/').ifBlank { repoFullName })
+        val safeTag = sanitizeFileName(releaseTag)
+        val dotIndex = baseFileName.lastIndexOf('.')
+        return if (dotIndex > 0 && dotIndex < baseFileName.lastIndex) {
+            val stem = baseFileName.substring(0, dotIndex)
+            val ext = baseFileName.substring(dotIndex)
+            "${safeRepo}_${safeTag}_${stem}${ext}"
+        } else {
+            "${safeRepo}_${safeTag}_${baseFileName}"
+        }
+    }
+
     fun shortSha(hash: String?): String {
         if (hash.isNullOrBlank()) return ""
         return if (hash.length > 16) "${hash.take(8)}…${hash.takeLast(8)}" else hash

@@ -19,12 +19,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tombytee.fetchup.ui.theme.FetchUpTheme
+import com.tombytee.fetchup.ui.theme.JetBrainsMonoFamily
 
 private sealed interface MdBlock {
     data class Heading(val level: Int, val text: String) : MdBlock
@@ -98,7 +98,7 @@ fun MarkdownReleaseNotes(
                         Text(
                             text = block.code,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = JetBrainsMonoFamily,
                                 fontSize = 12.sp
                             ),
                             color = colors.labelPrimary
@@ -193,7 +193,7 @@ private fun buildInlineAnnotated(
                         append(preprocessed.substring(i + 1, end))
                         addStyle(
                             SpanStyle(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = JetBrainsMonoFamily,
                                 background = codeBg,
                                 fontSize = 12.5.sp
                             ),

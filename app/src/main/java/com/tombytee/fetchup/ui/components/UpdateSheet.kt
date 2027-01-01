@@ -1,5 +1,7 @@
 package com.tombytee.fetchup.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
@@ -35,13 +37,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tombytee.fetchup.domain.FormattingUtils
@@ -50,6 +52,8 @@ import com.tombytee.fetchup.domain.model.DownloadItem
 import com.tombytee.fetchup.domain.model.DownloadStatus
 import com.tombytee.fetchup.domain.model.UpdateCheckState
 import com.tombytee.fetchup.ui.theme.FetchUpTheme
+import com.tombytee.fetchup.ui.theme.JetBrainsMonoFamily
+import com.tombytee.fetchup.ui.theme.tabular
 
 @Composable
 fun UpdateBottomSheet(
@@ -110,7 +114,7 @@ fun UpdateBottomSheet(
                             color = colors.labelSecondary
                         )
                         Icon(
-                            imageVector = Icons.Rounded.ArrowForward,
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier
@@ -187,7 +191,7 @@ fun UpdateBottomSheet(
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = FormattingUtils.shortSha(update.expectedSha256),
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
                         color = colors.labelSecondary
                     )
                 } else if (!update.checksumAssetUrl.isNullOrBlank()) {
@@ -239,6 +243,11 @@ fun UpdateBottomSheet(
                 IosCard(contentPadding = 14.dp) {
                     when (activeDownload.status) {
                         DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING -> {
+                            val animatedProgress by animateFloatAsState(
+                                targetValue = activeDownload.progressFraction,
+                                animationSpec = tween(durationMillis = 280),
+                                label = "update_sheet_progress"
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -250,13 +259,13 @@ fun UpdateBottomSheet(
                                 )
                                 Text(
                                     text = "${activeDownload.progressPercent}%",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLarge.tabular(),
                                     color = colors.accent
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             LinearProgressIndicator(
-                                progress = { activeDownload.progressFraction },
+                                progress = { animatedProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(7.dp)
@@ -270,7 +279,7 @@ fun UpdateBottomSheet(
                                 text = "${FormattingUtils.formatBytes(activeDownload.downloadedBytes)} / ${
                                     FormattingUtils.formatBytes(activeDownload.totalBytes)
                                 } · ${FormattingUtils.formatSpeed(activeDownload.speedBytesPerSec)}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.tabular(),
                                 color = colors.labelSecondary
                             )
                         }

@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -49,20 +51,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tombytee.fetchup.ui.theme.FetchUpTheme
 
 @Composable
 fun IosCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = RoundedCornerShape(22.dp),
     containerColor: Color = FetchUpTheme.colors.card,
     contentPadding: Dp = 16.dp,
     border: BorderStroke? = BorderStroke(
-        width = 0.5.dp,
-        color = FetchUpTheme.colors.separator.copy(alpha = if (FetchUpTheme.colors.isDark) 0.55f else 0.45f)
+        width = 0.75.dp,
+        color = FetchUpTheme.colors.cardBorder
     ),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -71,8 +75,8 @@ fun IosCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed) 0.98f else 1f,
-        animationSpec = spring(stiffness = 500f, dampingRatio = 0.75f),
+        targetValue = if (onClick != null && isPressed) 0.975f else 1f,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.72f),
         label = "ios_card_scale"
     )
 
@@ -84,10 +88,10 @@ fun IosCard(
                 scaleY = scale
             }
             .shadow(
-                elevation = if (colors.isDark) 4.dp else 6.dp,
+                elevation = if (colors.isDark) 6.dp else 10.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.35f else 0.05f),
-                spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.35f else 0.06f)
+                ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.40f else 0.045f),
+                spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.45f else 0.065f)
             )
             .then(
                 if (onClick != null) {
@@ -120,13 +124,16 @@ fun IosSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = title.uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.7.sp
+            ),
             color = FetchUpTheme.colors.labelSecondary
         )
         trailing?.invoke()
@@ -138,7 +145,7 @@ fun IosDivider(startPadding: Dp = 0.dp) {
     HorizontalDivider(
         modifier = Modifier.padding(start = startPadding),
         thickness = 0.5.dp,
-        color = FetchUpTheme.colors.separator.copy(alpha = 0.7f)
+        color = FetchUpTheme.colors.separator.copy(alpha = 0.75f)
     )
 }
 
@@ -157,7 +164,7 @@ fun IosPrimaryButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.96f else 1f,
-        animationSpec = spring(stiffness = 600f, dampingRatio = 0.7f),
+        animationSpec = spring(stiffness = 580f, dampingRatio = 0.68f),
         label = "ios_btn_scale"
     )
 
@@ -169,8 +176,8 @@ fun IosPrimaryButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = containerColor.copy(alpha = 0.35f),
-            disabledContentColor = contentColor.copy(alpha = 0.7f)
+            disabledContainerColor = containerColor.copy(alpha = 0.36f),
+            disabledContentColor = contentColor.copy(alpha = 0.72f)
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         modifier = modifier
@@ -186,7 +193,9 @@ fun IosPrimaryButton(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -200,19 +209,20 @@ fun RepoAvatar(
 ) {
     val colors = FetchUpTheme.colors
     val initial = owner.firstOrNull()?.uppercase() ?: "G"
+    val shape = RoundedCornerShape(size * 0.29f)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.28f))
+            .clip(shape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(colors.accent, colors.indigo)
                 )
             )
             .border(
-                width = 0.5.dp,
-                color = colors.separator.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(size * 0.28f)
+                width = 0.75.dp,
+                color = colors.cardBorder,
+                shape = shape
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -227,7 +237,7 @@ fun RepoAvatar(
                 contentDescription = owner,
                 modifier = Modifier
                     .size(size)
-                    .clip(RoundedCornerShape(size * 0.28f))
+                    .clip(shape)
             )
         }
     }
@@ -241,10 +251,10 @@ fun ShimmerBox(
     val colors = FetchUpTheme.colors
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translate by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1000f,
+        initialValue = -200f,
+        targetValue = 1100f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmer_x"
@@ -256,8 +266,8 @@ fun ShimmerBox(
             colors.shimmerHighlight,
             colors.shimmerBase
         ),
-        start = Offset(translate - 400f, 0f),
-        end = Offset(translate, 200f)
+        start = Offset(translate - 380f, 0f),
+        end = Offset(translate, 160f)
     )
 
     Box(
@@ -265,6 +275,55 @@ fun ShimmerBox(
             .clip(shape)
             .background(brush)
     )
+}
+
+@Composable
+fun FloatingGlassToast(
+    message: String,
+    icon: ImageVector = Icons.Rounded.CheckCircle,
+    modifier: Modifier = Modifier
+) {
+    val colors = FetchUpTheme.colors
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .shadow(
+                elevation = if (colors.isDark) 20.dp else 14.dp,
+                shape = shape,
+                ambientColor = colors.glassShadow,
+                spotColor = colors.glassShadow
+            )
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(colors.glassSurface, colors.glassSurfaceSecondary)
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(colors.glassBorderTop, colors.glassBorderBottom)
+                ),
+                shape = shape
+            )
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.accent,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+            color = colors.labelPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable
@@ -284,9 +343,18 @@ fun EmptyStateCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(62.dp)
-                    .clip(CircleShape)
-                    .background(colors.accentSoft),
+                    .size(66.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(colors.accent.copy(alpha = 0.16f), colors.indigo.copy(alpha = 0.14f))
+                        )
+                    )
+                    .border(
+                        width = 0.75.dp,
+                        color = colors.accent.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(22.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -296,7 +364,7 @@ fun EmptyStateCard(
                     modifier = Modifier.size(30.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
@@ -312,7 +380,7 @@ fun EmptyStateCard(
             )
             if (actionText != null && onAction != null) {
                 Spacer(modifier = Modifier.height(18.dp))
-                IosPrimaryButton(text = actionText, onClick = onAction, height = 44.dp)
+                IosPrimaryButton(text = actionText, onClick = onAction, height = 46.dp)
             }
         }
     }
@@ -331,33 +399,39 @@ fun ErrorBannerCard(
     IosCard(
         modifier = modifier,
         containerColor = colors.dangerSoft,
-        border = BorderStroke(0.75.dp, colors.danger.copy(alpha = 0.25f)),
+        border = BorderStroke(0.75.dp, colors.danger.copy(alpha = 0.28f)),
         contentPadding = 16.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.danger,
+            Box(
                 modifier = Modifier
-                    .padding(top = 2.dp)
-                    .size(20.dp)
-            )
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.danger.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.danger,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = colors.danger
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.labelPrimary.copy(alpha = 0.85f)
+                    color = colors.labelPrimary.copy(alpha = 0.88f)
                 )
                 if (actionText != null && onAction != null) {
                     Spacer(modifier = Modifier.height(10.dp))
@@ -366,9 +440,10 @@ fun ErrorBannerCard(
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.danger,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.danger.copy(alpha = 0.12f))
                             .clickable(onClick = onAction)
-                            .padding(vertical = 4.dp, horizontal = 2.dp)
+                            .padding(vertical = 6.dp, horizontal = 12.dp)
                     )
                 }
             }
