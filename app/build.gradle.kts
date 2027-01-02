@@ -8,12 +8,12 @@ plugins {
 
 val appVersionName: String = (project.findProperty("appVersionName") as? String)
     ?: System.getenv("APP_VERSION_NAME")
-    ?: "1.1.0"
+    ?: "1.2.0"
 
 val appVersionCode: Int = ((project.findProperty("appVersionCode") as? String)
     ?: System.getenv("APP_VERSION_CODE"))
     ?.toIntOrNull()
-    ?: 10100
+    ?: 10200
 
 val releaseKeystorePath: String? = System.getenv("RELEASE_KEYSTORE_PATH")
 val releaseKeystorePassword: String? = System.getenv("RELEASE_KEYSTORE_PASSWORD")

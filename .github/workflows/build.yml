@@ -73,8 +73,8 @@ jobs:
             VERSION_NAME="${INPUT_VERSION#v}"
             TAG_NAME="v${VERSION_NAME}"
           else
-            VERSION_NAME="1.1.0"
-            TAG_NAME="v1.1.0-build.${RUN_NUMBER}"
+            VERSION_NAME="1.2.0"
+            TAG_NAME="v1.2.0-build.${RUN_NUMBER}"
           fi
 
           # Compute monotonically increasing versionCode from semantic version
