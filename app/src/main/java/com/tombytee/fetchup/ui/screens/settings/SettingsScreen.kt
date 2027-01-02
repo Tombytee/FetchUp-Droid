@@ -555,6 +555,8 @@ fun SettingsScreen(
 
         // About
         item(key = "settings_about") {
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            val certFingerprint = remember(context) { ApkInstaller.getInstalledSigningCertFingerprint(context) }
             IosSectionHeader(title = "About")
             IosCard(contentPadding = 0.dp) {
                 SettingsInfoRow(
@@ -564,6 +566,18 @@ fun SettingsScreen(
                     value = BuildConfig.APPLICATION_ID,
                     monoValue = true
                 )
+                if (!certFingerprint.isNullOrBlank()) {
+                    IosDivider(startPadding = 56.dp)
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Security,
+                        iconTint = colors.indigo,
+                        title = "Signing Key (SHA-256)",
+                        subtitle = FormattingUtils.shortSha(certFingerprint),
+                        onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(certFingerprint))
+                        }
+                    )
+                }
                 IosDivider(startPadding = 56.dp)
                 SettingsActionRow(
                     icon = Icons.Rounded.Code,

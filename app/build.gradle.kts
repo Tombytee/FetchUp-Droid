@@ -20,11 +20,23 @@ val releaseKeystorePassword: String? = System.getenv("RELEASE_KEYSTORE_PASSWORD"
 val releaseKeyAlias: String? = System.getenv("RELEASE_KEY_ALIAS")
 val releaseKeyPassword: String? = System.getenv("RELEASE_KEY_PASSWORD")
 
+val requireReleaseSigning: Boolean = (project.findProperty("requireReleaseSigning") as? String)
+    ?.toBooleanStrictOrNull()
+    ?: false
+
 val hasReleaseSigning: Boolean = !releaseKeystorePath.isNullOrBlank() &&
     !releaseKeystorePassword.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank() &&
     file(releaseKeystorePath).exists()
+
+if (requireReleaseSigning && !hasReleaseSigning) {
+    throw GradleException(
+        "FetchUp: Permanent release signing secrets are required for published releases! " +
+            "Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub " +
+            "Repository Settings -> Secrets and variables -> Actions so all releases share the same signing certificate."
+    )
+}
 
 android {
     namespace = "com.tombytee.fetchup"
@@ -73,7 +85,7 @@ android {
             } else {
                 logger.warn(
                     "FetchUp: RELEASE_KEYSTORE_* env vars not set. " +
-                        "Signing release APK with debug keystore fallback. " +
+                        "Signing CI build with debug keystore fallback (NOT for published releases). " +
                         "Configure GitHub Secrets for permanent release signing identity."
                 )
                 signingConfigs.getByName("debug")

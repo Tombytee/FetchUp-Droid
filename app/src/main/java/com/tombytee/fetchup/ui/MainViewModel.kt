@@ -101,6 +101,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _needsInstallPermissionDialog = MutableStateFlow(false)
     val needsInstallPermissionDialog: StateFlow<Boolean> = _needsInstallPermissionDialog.asStateFlow()
 
+    private val _signatureConflictDialog = MutableStateFlow<InstallResult.SignatureConflict?>(null)
+    val signatureConflictDialog: StateFlow<InstallResult.SignatureConflict?> = _signatureConflictDialog.asStateFlow()
+
     private var fetchJob: Job? = null
     private var switchReleaseJob: Job? = null
     private var statusDismissJob: Job? = null
@@ -364,6 +367,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun dismissSignatureConflictDialog() {
+        _signatureConflictDialog.value = null
+    }
+
     fun installOrOpen(context: Context, item: DownloadItem) {
         val result = if (item.fileType == com.tombytee.fetchup.domain.model.AssetFileType.APK) {
             ApkInstaller.installApk(context, item)
@@ -373,6 +380,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         when (result) {
             InstallResult.Launched -> Unit
             InstallResult.NeedsInstallPermission -> _needsInstallPermissionDialog.value = true
+            is InstallResult.SignatureConflict -> _signatureConflictDialog.value = result
             is InstallResult.Error -> _snackbarMessages.tryEmit(result.message)
         }
     }

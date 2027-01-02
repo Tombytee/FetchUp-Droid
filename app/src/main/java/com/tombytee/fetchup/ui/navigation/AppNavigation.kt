@@ -78,6 +78,7 @@ fun FetchUpRoot(viewModel: MainViewModel) {
     val activeUpdateDownloadId by viewModel.activeUpdateDownloadId.collectAsState()
     val settingsStatus by viewModel.settingsStatusMessage.collectAsState()
     val needsInstallPerm by viewModel.needsInstallPermissionDialog.collectAsState()
+    val signatureConflict by viewModel.signatureConflictDialog.collectAsState()
 
     // Hoisted scroll states preserve position across tab switches & enable tap-to-scroll-top
     val homeListState = rememberLazyListState()
@@ -313,6 +314,46 @@ fun FetchUpRoot(viewModel: MainViewModel) {
                 dismissButton = {
                     TextButton(onClick = viewModel::dismissInstallPermissionDialog) {
                         Text("Cancel", color = colors.labelSecondary)
+                    }
+                }
+            )
+        }
+
+        // Signing Certificate Conflict Dialog (prevents cryptic Android package conflict error)
+        signatureConflict?.let { conflict ->
+            AlertDialog(
+                onDismissRequest = viewModel::dismissSignatureConflictDialog,
+                containerColor = colors.card,
+                title = { Text("Signing Key Mismatch", color = colors.labelPrimary) },
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        Text(
+                            text = "This update APK was signed with a different certificate than the installed app, so Android cannot install it over the existing version without uninstalling first.",
+                            color = colors.labelSecondary
+                        )
+                        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.ui.Modifier.padding(top = 10.dp))
+                        Text(
+                            text = "Installed key:\n${com.tombytee.fetchup.domain.FormattingUtils.shortSha(conflict.installedCertSha256)}\n\nUpdate APK key:\n${com.tombytee.fetchup.domain.FormattingUtils.shortSha(conflict.apkCertSha256)}",
+                            color = colors.labelPrimary,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = com.tombytee.fetchup.ui.theme.JetBrainsMonoFamily
+                            )
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.dismissSignatureConflictDialog()
+                            ApkInstaller.openAppDetailsSettings(context)
+                        }
+                    ) {
+                        Text("App Info", color = colors.accent, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::dismissSignatureConflictDialog) {
+                        Text("Close", color = colors.labelSecondary)
                     }
                 }
             )
